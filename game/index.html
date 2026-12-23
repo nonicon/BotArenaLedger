@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena Ledger — a replayable duel arena for autonomous bots</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#171f30; --panel2:#1d2740; --line:#2b3854;
+    --text:#eef2fa; --muted:#9fb0c9; --amber:#ffb454; --teal:#2dd4bf;
+    --red:#fb7185; --green:#4ade80; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--bg)}
+  body{margin:0;min-height:100vh;background:radial-gradient(1100px 520px at 50% -120px,#1c2a47,var(--bg) 62%);
+    color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:22px;padding:10px 26px 6px;flex-wrap:wrap}
+  .brand{font-size:27px;font-weight:900;letter-spacing:.04em}
+  .brand span{color:var(--amber)}
+  .tagline{color:var(--muted);font-size:14px;margin-top:2px}
+  nav{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  nav button{background:var(--panel);color:var(--muted);border:1px solid var(--line);
+    padding:9px 16px;border-radius:999px;font-size:15px;font-weight:700;cursor:pointer}
+  nav button.active{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+  main{padding:6px 26px 20px;max-width:1400px;margin:0 auto}
+  .seedbar{display:flex;gap:34px;align-items:baseline;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:7px 20px;margin:4px 0 10px;flex-wrap:wrap}
+  .seedbar .label{color:var(--muted);font-size:13px;font-weight:800;letter-spacing:.14em}
+  .seedbar .value{font-family:var(--mono);font-size:46px;font-weight:800;line-height:1.05}
+  .seedbar .hash{color:var(--teal)}
+  .seedbar .verified{color:var(--green);font-weight:800;font-size:16px}
+  .controls{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px}
+  .field{display:flex;flex-direction:column;gap:4px}
+  .field label{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--muted)}
+  select,input[type=text]{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:9px 12px;font-size:16px;font-weight:650}
+  button.action{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:10px 16px;font-size:15px;font-weight:750;cursor:pointer}
+  button.action.primary{background:var(--amber);color:#1a1206;border-color:var(--amber)}
+  button.action:disabled{opacity:.4;cursor:default}
+  .duelgrid{display:grid;grid-template-columns:1fr 340px 1fr;gap:14px;align-items:stretch}
+  .botcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .botcard.seat1{border-top:5px solid var(--amber)}
+  .botcard.seat2{border-top:5px solid var(--teal)}
+  .botcard.winner{outline:2px solid var(--green)}
+  .seatline{display:flex;justify-content:space-between;align-items:center;color:var(--muted);
+    font-size:13px;font-weight:800;letter-spacing:.12em}
+  .pin{background:#3a2c10;color:var(--amber);border:1px solid var(--amber);
+    border-radius:999px;padding:2px 10px;letter-spacing:.02em}
+  .botname{font-size:34px;font-weight:900;margin:4px 0 2px}
+  .strategy{color:var(--muted);font-size:14px;min-height:32px}
+  .scoreline{display:flex;align-items:baseline;gap:14px;margin-top:8px}
+  .score{font-size:52px;font-weight:900;line-height:1}
+  .scorelabel{color:var(--muted);font-weight:750}
+  .caplabel{display:flex;justify-content:space-between;color:var(--muted);
+    font-size:13px;font-weight:800;letter-spacing:.08em;margin-top:12px}
+  .capbar{display:flex;gap:2px;margin-top:5px}
+  .capbar i{flex:1;height:16px;border-radius:3px;background:#26314b}
+  .capbar i.full.amber{background:var(--amber)} .capbar i.full.teal{background:var(--teal)}
+  .bidcard{margin-top:14px;background:var(--panel2);border:1px dashed var(--line);
+    border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
+  .bidcard .bidlabel{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.12em}
+  .bidcard .bidvalue{font-family:var(--mono);font-size:40px;font-weight:800}
+  .bidcard .verdict{font-weight:850;font-size:15px}
+  .won{color:var(--green)} .lost{color:var(--red)} .passed{color:var(--muted)}
+  .ordercard{background:linear-gradient(180deg,#22304f,#171f30);border:1px solid var(--line);
+    border-radius:16px;padding:16px 18px;text-align:center}
+  .ordercard .playing{color:var(--amber);font-weight:900;letter-spacing:.12em;font-size:14px}
+  .ordercard .orderno{font-size:38px;font-weight:900;margin:4px 0}
+  .orderfacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;text-align:left}
+  .fact{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+  .fact .k{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.1em}
+  .fact .v{font-size:28px;font-weight:850}
+  .pips{display:flex;gap:5px;justify-content:center;margin:6px 0}.pips i{width:26px;height:14px;border-radius:4px;background:#26314b}.pips i.full{background:var(--amber)}
+  .reason{margin-top:14px;background:#13251f;border:1px solid #1f4d3a;color:#c9f5dd;
+    border-radius:12px;padding:12px 16px;font-size:17px;font-weight:650}
+  .timeline{display:flex;gap:3px;margin-top:14px;flex-wrap:wrap;align-items:center}
+  .timeline .swap{color:var(--amber);font-weight:900;font-size:13px;margin:0 6px}
+  .chip{width:26px;height:26px;border-radius:7px;background:#232f4a;color:var(--muted);
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;cursor:pointer;border:1px solid transparent}
+  .chip.seat1won{background:#4a3510;color:var(--amber)}
+  .chip.seat2won{background:#0d3833;color:var(--teal)}
+  .chip.nobody{background:#2a2f3d;color:#7d879c}
+  .chip.current{border-color:#fff;color:#fff}
+  .rules{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .rules span{background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    padding:6px 13px;font-size:13.5px;font-weight:700;color:var(--muted)}
+  .rules b{color:var(--text)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;overflow:hidden}
+  th,td{padding:8px 14px;text-align:left;font-size:16px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12.5px;letter-spacing:.1em;text-transform:uppercase}
+  td.num,th.num{text-align:right;font-family:var(--mono)}
+  tr:last-child td{border-bottom:none}
+  .rank{font-size:22px;font-weight:900;color:var(--amber)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .panel h2{margin:0 0 8px;font-size:24px}
+  .panel p{color:var(--muted);line-height:1.5}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  pre{background:#0b101c;border:1px solid var(--line);border-radius:12px;padding:14px;
+    overflow:auto;font-family:var(--mono);font-size:13.5px;line-height:1.55;color:#cfe3ff}
+  textarea{width:100%;min-height:150px;background:#0b101c;color:#cfe3ff;border:1px solid var(--line);
+    border-radius:12px;padding:12px;font-family:var(--mono);font-size:12.5px}
+  .bigdiff{font-size:54px;font-weight:900}
+  .scrollbox{max-height:330px;overflow:auto;border-radius:14px}
+  .devstrip{margin-top:14px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .devstrip code{font-family:var(--mono);color:var(--teal);font-size:15px}
+  .status{font-weight:750;margin-top:8px}
+  .hidden{display:none}
+  @media (max-width:900px){.duelgrid{grid-template-columns:1fr}.cols{grid-template-columns:1fr}
+    .seedbar .value{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">BOTARENA <span>LEDGER</span></div>
+    <div class="tagline">Sealed-bid duels for autonomous bots — every order replayable from its seed.</div>
+  </div>
+  <nav id="tabs" aria-label="Screens"></nav>
+</header>
+<main id="app"></main>
+<script type="module" src="./src/arena-app.js"></script>
+</body>
+</html>
